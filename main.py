@@ -7,6 +7,14 @@ import os
 import sys
 import time
 import subprocess
+import logging
+
+# Setup logging
+logging.basicConfig(
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    level=logging.INFO
+)
+logger = logging.getLogger(__name__)
 
 # Only import watchdog if not on Heroku
 if not IS_HEROKU:
@@ -70,6 +78,13 @@ async def broadcast_command(update, context):
     await update.message.reply_text(f"Broadcast terkirim ke {delivered}/{len(users)} pengguna.")
 
 def main():
+    logger.info("Starting XDown Telegram Bot...")
+    
+    # Validate bot token
+    if not BOT_TOKEN or BOT_TOKEN == "YOUR_BOT_TOKEN":
+        logger.error("BOT_TOKEN not set! Please set environment variable.")
+        sys.exit(1)
+    
     # Start file watcher only in development
     observer = None
     if not IS_HEROKU:
@@ -78,9 +93,9 @@ def main():
             event_handler = CodeReloadHandler()
             observer.schedule(event_handler, path='.', recursive=True)
             observer.start()
-            print("\033[96m🔄 Auto-reload enabled - watching for changes...\033[0m")
+            logger.info("Auto-reload enabled - watching for changes...")
         except Exception as e:
-            print(f"Warning: Could not start file watcher: {e}")
+            logger.warning(f"Could not start file watcher: {e}")
     
     try:
         app = Application.builder().token(BOT_TOKEN).read_timeout(30).write_timeout(30).connect_timeout(30).pool_timeout(30).build()
@@ -111,36 +126,39 @@ def main():
         app.add_handler(CommandHandler("broadcast", broadcast_command))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
         
-        print("\033[92m✅ Bot started successfully!\033[0m")
+        logger.info("✅ Bot handlers configured successfully!")
         if IS_HEROKU:
-            print("🚀 Running on Heroku")
-        
-        # Use webhook on Heroku, polling in development
-        if IS_HEROKU:
-            port = int(os.environ.get('PORT', 8443))
-            app.run_webhook(
-                listen='0.0.0.0',
-                port=port,
-                url_path=BOT_TOKEN,
-                webhook_url=f"https://{os.environ.get('HEROKU_APP_NAME')}.herokuapp.com/{BOT_TOKEN}"
-            )
+            logger.info("🚀 Running on Heroku")
         else:
-            app.run_polling()
+            logger.info("💻 Running locally")
+        
+        # Always use polling - more reliable than webhook on free Heroku
+        logger.info("Starting polling...")
+        app.run_polling(
+            allowed_updates=["message", "callback_query"], 
+            drop_pending_updates=True,
+            close_loop=False
+        )
         
     except KeyboardInterrupt:
-        print("\n\033[93m⛔ Bot stopped by user\033[0m")
+        logger.info("⛔ Bot stopped by user")
     except Exception as e:
-        print(f"\033[91m❌ Bot crashed: {str(e)}\033[0m")
+        logger.error(f"❌ Bot crashed: {str(e)}")
+        import traceback
+        traceback.print_exc()
         if not IS_HEROKU:
-            time.sleep(1)
+            logger.info("Restarting in 3 seconds...")
+            time.sleep(3)
             restart_program()
         else:
-            # On Heroku, let the dyno restart
+            # On Heroku, exit with error code so dyno restarts
+            logger.error("Exiting with error... Heroku will restart the dyno")
             sys.exit(1)
     finally:
         if observer:
             observer.stop()
             observer.join()
+        logger.info("Bot shutdown complete")
 
 # Only define CodeReloadHandler if not on Heroku
 if not IS_HEROKU:
