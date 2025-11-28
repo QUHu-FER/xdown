@@ -79,10 +79,16 @@ async def broadcast_command(update, context):
 
 def main():
     logger.info("Starting XDown Telegram Bot...")
+    logger.info(f"IS_HEROKU: {IS_HEROKU}")
+    logger.info(f"BOT_TOKEN present: {'Yes' if BOT_TOKEN else 'No'}")
     
     # Validate bot token
     if not BOT_TOKEN or BOT_TOKEN == "YOUR_BOT_TOKEN":
         logger.error("BOT_TOKEN not set! Please set environment variable.")
+        logger.error("Available env vars:")
+        for key in os.environ:
+            if 'BOT' in key or 'TOKEN' in key:
+                logger.error(f"  {key}: {os.environ[key][:10]}...")
         sys.exit(1)
     
     # Start file watcher only in development
@@ -98,6 +104,7 @@ def main():
             logger.warning(f"Could not start file watcher: {e}")
     
     try:
+        logger.info("Creating Telegram Application...")
         app = Application.builder().token(BOT_TOKEN).read_timeout(30).write_timeout(30).connect_timeout(30).pool_timeout(30).build()
         
         app.add_handler(MessageHandler(filters.ALL, track_user), group=-1)
