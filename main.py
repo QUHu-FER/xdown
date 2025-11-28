@@ -1,6 +1,6 @@
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ConversationHandler, filters
 from config import BOT_TOKEN, IS_HEROKU
-from handlers.start import start, check_subscription
+from handlers.start import start, check_subscription, user_dashboard, tutorial, promote_contact, about_bot, handle_menu_buttons
 from handlers.download import handle_message
 from handlers.admin import *
 import os
@@ -126,11 +126,18 @@ def main():
         )
         
         app.add_handler(CommandHandler("start", start))
+        app.add_handler(CommandHandler("tutorial", tutorial))
+        app.add_handler(CommandHandler("promote", promote_contact))
+        app.add_handler(CommandHandler("about", about_bot))
         app.add_handler(admin_conv)
         app.add_handler(promo_conv)
         app.add_handler(CommandHandler("listpromosi", list_promosi))
         app.add_handler(CommandHandler("delpromosi", del_promosi))
         app.add_handler(CommandHandler("broadcast", broadcast_command))
+        app.add_handler(CommandHandler("user", user_dashboard))
+        # Menu buttons handler (harus sebelum link handler)
+        app.add_handler(MessageHandler(filters.Regex(r'^(🏠 Start|📖 Tutorial|📈 Promote|ℹ️ About)$'), handle_menu_buttons))
+        # Link handler (terakhir untuk catch semua link)
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
         
         logger.info("✅ Bot handlers configured successfully!")
